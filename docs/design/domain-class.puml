@@ -1,0 +1,481 @@
+@startuml
+title PayLink - Domain Class Diagram\nPhase 1 - Refined UML Model
+
+top to bottom direction
+
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #222222
+
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassFontColor #222222
+skinparam ClassBorderColor #455A64
+
+skinparam PackageBackgroundColor #F1F5F9
+skinparam PackageFontColor #222222
+skinparam PackageBorderColor #64748B
+
+skinparam ArrowColor #455A64
+skinparam ArrowFontColor #222222
+
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteFontColor #222222
+skinparam NoteBorderColor #CFAC62
+
+skinparam LegendBackgroundColor #F1F5F9
+skinparam LegendFontColor #222222
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam ArrowColor #526477
+skinparam ClassBorderColor #526477
+skinparam ClassBackgroundColor #FFFFFF
+skinparam PackageBorderColor #8B9BAB
+skinparam PackageBackgroundColor #F6F8FB
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #CFAC62
+skinparam LegendBackgroundColor #F6F8FB
+
+hide circle
+hide empty members
+
+' ==========================================
+' 1. ACCOUNTS AND FUNDS
+' ==========================================
+
+package "1. Accounts & Funds" {
+
+    class Customer {
+        - customerId: String
+        - name: String
+        - phoneNumber: String
+        --
+        + register(): void
+        + viewTransactionHistory(): void
+    }
+
+    class CustomerAccount {
+        - accountId: String
+        - verificationLevel: VerificationLevel
+        - status: AccountStatus
+        - blockedUntil: DateTime
+        --
+        + upgradeVerification(): void
+        + block(): void
+        + unblock(): void
+        + isActive(): Boolean
+    }
+
+    class Wallet {
+        - walletId: String
+        - currency: String = "EGP"
+        - /availableBalance: Decimal
+        - /heldBalance: Decimal
+        --
+        + calculateAvailableBalance(): Decimal
+        + calculateHeldBalance(): Decimal
+        + getTransactionHistory(): void
+    }
+
+    class TopUp {
+        - topUpId: String
+        - amount: Decimal
+        - method: TopUpMethod
+        - status: TopUpStatus
+        - createdAt: DateTime
+        - failureReason: String
+        --
+        + process(): void
+        + accept(): void
+        + decline(reason: String): void
+    }
+
+    class LedgerEntry {
+        - entryId: String
+        - amount: Decimal
+        - balanceType: BalanceType
+        - entryType: LedgerEntryType
+        - description: String
+        - reference: String
+        - createdAt: DateTime
+        --
+        + record(): void
+        + getMovementDetails(): void
+    }
+}
+
+' ==========================================
+' 2. BILLERS AND PRICING
+' ==========================================
+
+package "2. Billers & Pricing" {
+
+    class Biller {
+        - billerId: String
+        - name: String
+        - status: BillerStatus
+        --
+        + activate(): void
+        + disable(): void
+    }
+
+    class BillerService {
+        - serviceId: String
+        - name: String
+        - requiredInputFields: String
+        - minAmount: Decimal
+        - maxAmount: Decimal
+        - status: BillerStatus
+        --
+        + activate(): void
+        + disable(): void
+        + validateAmount(amount: Decimal): Boolean
+    }
+
+    class BillInquiry {
+        - inquiryId: String
+        - billAmount: Decimal
+        - feeAmount: Decimal
+        - totalAmount: Decimal
+        - createdAt: DateTime
+        --
+        + calculateTotal(): Decimal
+    }
+
+    class FeeRule {
+        - feeRuleId: String
+        - calculationType: FeeCalculationType
+        - fixedAmount: Decimal
+        - percentage: Decimal
+        - minimumFee: Decimal
+        - tierThreshold: Decimal
+        - tierLowerFee: Decimal
+        - tierUpperFee: Decimal
+        --
+        + calculateFee(amount: Decimal): Decimal
+    }
+
+    class Promotion {
+        - promotionId: String
+        - startDate: Date
+        - endDate: Date
+        - status: PromotionStatus
+        --
+        + isActive(date: Date): Boolean
+        + waiveFee(): Decimal
+    }
+}
+
+' ==========================================
+' 3. PAYMENTS AND COMMISSIONS
+' ==========================================
+
+package "3. Payments & Commissions" {
+
+    class Payment {
+        - paymentId: String
+        - reference: String
+        - idempotencyKey: String
+        - billAmount: Decimal
+        - feeAmount: Decimal
+        - totalAmount: Decimal
+        - status: PaymentStatus
+        - createdAt: DateTime
+        - failureReason: String
+        --
+        + initiate(): void
+        + transitionTo(status: PaymentStatus): Boolean
+        + complete(): void
+        + fail(reason: String): void
+        + reject(reason: String): void
+    }
+
+    class Hold {
+        - holdId: String
+        - amount: Decimal
+        - status: HoldStatus
+        - createdAt: DateTime
+        - releasedAt: DateTime
+        --
+        + reserve(): void
+        + release(): void
+        + consume(): void
+    }
+
+    class PaymentStatusHistory {
+        - historyId: String
+        - previousStatus: PaymentStatus
+        - newStatus: PaymentStatus
+        - changedAt: DateTime
+        - reason: String
+        --
+        + recordTransition(): void
+        + getHistory(): void
+    }
+
+    class Agent {
+        - agentId: String
+        - name: String
+        - contactNumber: String
+        --
+        + submitPayment(): void
+        + collectCash(): void
+    }
+
+    class Commission {
+        - commissionId: String
+        - amount: Decimal
+        - rate: Decimal
+        - status: CommissionStatus
+        - createdAt: DateTime
+        --
+        + calculateCommission(fee: Decimal): Decimal
+        + creditCommission(): void
+    }
+}
+
+' ==========================================
+' 4. POLICY, AUDIT AND NOTIFICATION
+' ==========================================
+
+package "4. Policies & Records" {
+
+    class PaymentLimitPolicy {
+        - policyId: String
+        - minimumPayment: Decimal
+        - maximumPayment: Decimal
+        - basicDailyLimit: Decimal
+        - verifiedDailyLimit: Decimal
+        --
+        + validateSinglePayment(amount: Decimal): Boolean
+        + validateDailyLimit(level: VerificationLevel, dailyTotal: Decimal, newAmount: Decimal): Boolean
+    }
+
+    class AuditRecord {
+        - auditId: String
+        - actor: String
+        - action: String
+        - reason: String
+        - timestamp: DateTime
+        --
+        + recordAction(): void
+        + getDetails(): void
+    }
+
+    class Notification {
+        - notificationId: String
+        - channel: NotificationChannel
+        - message: String
+        - status: NotificationStatus
+        - retryCount: Integer
+        - failureReason: String
+        - createdAt: DateTime
+        --
+        + retry(): void
+        + markDelivered(): void
+        + markUndelivered(): void
+    }
+}
+
+' ==========================================
+' 5. SETTLEMENT AND RECONCILIATION
+' ==========================================
+
+package "5. Settlement & Reconciliation" {
+
+    class SettlementFile {
+        - fileId: String
+        - receivedAt: DateTime
+        - settlementDate: Date
+        - status: SettlementStatus
+        --
+        + validate(): Boolean
+        + getRecords(): void
+    }
+
+    class SettlementRecord {
+        - recordId: String
+        - externalReference: String
+        - amount: Decimal
+        - settlementStatus: SettlementStatus
+        --
+        + getPaymentDetails(): void
+    }
+
+    class ReconciliationReport {
+        - reportId: String
+        - reconciliationDate: Date
+        - totalMatched: Integer
+        - totalDiscrepancies: Integer
+        - status: ReconciliationStatus
+        --
+        + comparePayments(): void
+        + identifyDifferences(): void
+        + generateReport(): void
+    }
+}
+
+' ==========================================
+' IMPORTANT ENUMERATIONS
+' ==========================================
+
+package "Core Enumerations" {
+
+    enum PaymentStatus {
+        Initiated
+        FundsHeld
+        SentToBiller
+        Completed
+        Failed
+        Unknown
+        Rejected
+        Refunded
+    }
+
+    enum HoldStatus {
+        Active
+        Released
+        Consumed
+    }
+
+    enum VerificationLevel {
+        Basic
+        Verified
+    }
+
+    enum BalanceType {
+        Available
+        Held
+    }
+}
+
+' Other attribute types:
+' AccountStatus, BillerStatus, TopUpMethod,
+' TopUpStatus, LedgerEntryType,
+' FeeCalculationType, PromotionStatus,
+' CommissionStatus, NotificationChannel,
+' NotificationStatus, SettlementStatus,
+' ReconciliationStatus.
+'
+' These are intentionally omitted as boxes
+' for readability, not removed from the model.
+
+' ==========================================
+' CUSTOMER AND WALLET ASSOCIATIONS
+' ==========================================
+
+Customer "1" -- "1" CustomerAccount : [A]
+CustomerAccount "0..1" -- "1" Wallet : [A]
+
+Wallet "1" -- "0..*" LedgerEntry
+Wallet "1" -- "0..*" TopUp
+
+CustomerAccount "0..*" -- "1" PaymentLimitPolicy : [A]
+
+' ==========================================
+' BILLER AND PAYMENT ASSOCIATIONS
+' ==========================================
+
+Biller "1" -- "1..*" BillerService
+
+BillerService "1" -- "0..*" BillInquiry
+BillerService "1" -- "0..*" Payment
+
+Wallet "1" -- "0..*" Payment
+
+BillInquiry "0..1" -- "0..1" Payment : [A]
+
+Payment "1" -- "0..1" Hold : [A]
+
+Payment "1" *-- "0..*" PaymentStatusHistory
+
+' ==========================================
+' FEES AND COMMISSIONS
+' ==========================================
+
+BillerService "1" -- "0..*" FeeRule : [A]
+
+Biller "1" -- "0..*" Promotion
+
+Agent "0..1" -- "0..1" Wallet : [A]
+
+Agent "0..1" -- "0..*" TopUp
+Agent "0..1" -- "0..*" Payment
+
+Agent "1" -- "0..*" Commission
+
+Payment "1" -- "0..1" Commission : [A]
+
+' ==========================================
+' FINANCIAL MOVEMENTS AND AUDIT
+' ==========================================
+
+Payment "0..1" -- "0..*" LedgerEntry
+TopUp "0..1" -- "0..*" LedgerEntry
+Commission "0..1" -- "0..*" LedgerEntry
+
+LedgerEntry "0..1" -- "1..*" AuditRecord
+
+Payment "1" -- "0..*" Notification
+
+' ==========================================
+' SETTLEMENT AND RECONCILIATION
+' ==========================================
+
+Biller "1" -- "0..*" SettlementFile
+
+SettlementFile "1" *-- "0..*" SettlementRecord
+
+SettlementRecord "0..*" -- "0..1" Payment : [A]
+
+Biller "1" -- "0..*" ReconciliationReport
+
+ReconciliationReport "0..*" -- "1..*" SettlementFile : [A]
+
+' ==========================================
+' SHORT BUSINESS INVARIANTS
+' ==========================================
+
+note right of Wallet
+    Balances are derived from
+    LedgerEntry, never overwritten.
+    FR-3, FR-5
+end note
+
+note right of Payment
+    Same idempotency key:
+    no duplicate payment or charge.
+    FR-10
+end note
+
+note right of Hold
+    Rejected: no hold.
+    Unknown: active hold retained.
+    FR-12, FR-13
+end note
+
+note right of AuditRecord
+    Each LedgerEntry requires
+    at least one audit record.
+    Admin actions need audit too.
+    FR-25
+end note
+
+legend bottom
+    |= Symbol |= Meaning |
+    | -- | Association |
+    | *-- | Composition |
+    | [A] | Assumed cardinality |
+    | /attribute | Derived attribute |
+    | Decimal | Exact monetary type |
+
+    Only selected enumerations are expanded.
+    No aggregation or inheritance is used.
+endlegend
+
+@enduml
