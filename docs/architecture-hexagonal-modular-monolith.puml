@@ -1,0 +1,81 @@
+@startuml
+title PayLink - Hexagonal Modular Monolith (Phase 2 architecture sketch)
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam componentStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 70
+
+package "Inbound adapters" as IN {
+    [TopUpNet Callback Endpoint] as CB
+    [Schedulers\n(re-query, nightly reconciliation)] as SCH
+    [REST Controllers] as REST
+}
+
+package "Application core (modules)" as CORE {
+    component "Reconciliation" as REC
+    component "Payment Processing\n[PaymentPort]" as PAY
+
+    component "Biller Integration [BillerGateway]" as BIL {
+        [ElectroCo Adapter] as EA
+        [AquaCo Adapter] as QA
+        [TopUpNet Adapter] as TA
+    }
+    component "Biller Catalog\n[CatalogPort]" as CAT
+    component "Fees & Commissions\n[FeePort, LimitPort]" as FEE
+    component "Fraud Checks\n[FraudPort]" as FRD
+    component "Accounts & Wallet\n[WalletPort, AccountPort]" as ACC
+    component "Notifications\n[NotificationPort]" as NOT
+}
+
+package "External systems" as EXT {
+    [ElectroCo mock biller] as EX1
+    [AquaCo mock biller] as EX2
+    [TopUpNet mock biller] as EX3
+    [SMS / Push providers] as PROV
+    database "Relational DB\n(each module owns its own tables)" as DB
+}
+
+' keep the inbound adapters in one row
+CB -[hidden]right-> SCH
+SCH -[hidden]right-> REST
+
+' inbound adapters call the core
+CB -down-> BIL
+SCH -down-> REC
+SCH -down-> PAY
+REST -down-> PAY
+
+' module to module, only through ports
+REC .right.> PAY
+REC .down.> BIL
+PAY .down.> BIL
+BIL .up.> PAY : callback result
+PAY .down.> CAT
+PAY .down.> FEE
+PAY .down.> FRD
+PAY .down.> ACC
+PAY .down.> NOT
+CAT .left.> BIL
+CAT .right.> FEE
+FRD .left.> FEE
+FRD .right.> ACC
+
+' keep the module row in a fixed order
+ACC -[hidden]right-> NOT
+
+' outbound
+EA -down-> EX1
+QA -down-> EX2
+TA -down-> EX3
+NOT -down-> PROV
+CORE -down-> DB
+
+legend bottom
+    Dependencies point inward. Modules talk to each other only through the ports shown in brackets.
+    REST Controllers call the public port of every module (arrow drawn only to Payment Processing).
+    A new biller means a new adapter in Biller Integration plus configuration. No other module changes.
+endlegend
+
+@enduml
