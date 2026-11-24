@@ -1,0 +1,100 @@
+@startuml
+title PayLink - Sequence: Pay a Bill (wallet payment)
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+autonumber
+
+actor "Customer / App" as C
+participant "PaymentController" as API
+participant "AccountService" as AS
+participant "BillInquiryService" as IS
+participant "FeeService" as FS
+participant "PaymentService" as PS
+participant "Payment" as P
+participant "FraudChain" as FC
+participant "WalletService" as W
+participant "BillerGateway" as BG
+participant "External Biller" as EB
+participant "NotificationService" as N
+
+== Steps 1-3: login and limits, bill inquiry, fee and total ==
+
+C -> API : open the bill-pay screen (authenticated request)
+API -> AS : identify(customer)
+AS --> API : account (verification level, daily limit)
+
+C -> API : inquiry(service, meter number)
+API -> IS : inquire(service, fields)
+IS -> BG : inquire(service, fields)
+BG -> EB : bill inquiry (meter number)
+EB --> BG : bill amount (350.00)
+BG --> IS : bill amount
+IS -> FS : calculateFee(service, amount)
+FS --> IS : fee (2.50)
+IS -> IS : save BillInquiry (amount, fee, total)
+IS --> API : amount 350.00, fee 2.50, total 352.50
+API --> C : amount, fee and total (no money held yet)
+
+== Steps 4-8: fraud checks, hold, call biller, confirmation, receipt ==
+
+C -> API : POST /payments (inquiryId, Idempotency-Key)
+API -> PS : pay(request)
+PS -> PS : findByIdempotencyKey(key)
+
+alt key already used
+    PS --> API : original result (no new payment, no new hold)
+    API --> C : original result
+else new key
+    PS -> P : create(bill, fee, total from the inquiry)\nstatus = Initiated
+    PS -> FC : check(account, billAmount, totalAmount)
+
+    alt a fraud check fails
+        FC --> PS : rejected(reason)
+        PS -> P : transitionTo(Rejected, reason)
+        PS --> API : Rejected + reason
+        API --> C : Rejected (no hold)
+    else checks pass
+        PS -> W : holdFunds(walletId, totalAmount, paymentId)
+
+        alt available balance < total
+            W --> PS : insufficient funds
+            PS -> P : transitionTo(Rejected, reason)
+            PS --> API : Rejected + reason
+            API --> C : Rejected (no hold)
+        else funds held
+            W --> PS : hold reserved\n(Available -total, Held +total, audit records)
+            PS -> P : transitionTo(FundsHeld)
+            PS -> BG : submit(payment, reference)
+            PS -> P : transitionTo(SentToBiller)
+            BG -> EB : pay(reference, fields)\n[timeout 10 s]
+
+            alt biller confirms
+                EB --> BG : paid
+                BG --> PS : confirmed
+                PS -> P : transitionTo(Completed)
+                PS -> W : settleHold(paymentId)\n(final charge + fee income, audit records)
+                opt payment made by an agent
+                    PS -> W : creditCommission(agentWallet, 40% of fee)\n(audit record)
+                end
+                PS -> N : notify(Completed) by SMS and push
+                PS --> API : Completed
+                API --> C : Completed
+            else biller refuses
+                EB --> BG : refused(errorCode)
+                BG --> PS : refused
+                ref over PS, W, N : Refund a failed payment\n(sequence-refund-failed-payment.puml)
+                PS --> API : Failed + reason
+                API --> C : Failed + reason, money returned
+            else no answer within 10 seconds
+                BG --> PS : timeout
+                PS -> P : transitionTo(Unknown)
+                PS --> API : Unknown
+                API --> C : being processed, money stays held
+            end
+        end
+    end
+end
+
+@enduml
