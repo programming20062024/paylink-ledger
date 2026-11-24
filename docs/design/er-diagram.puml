@@ -1,0 +1,428 @@
+@startuml
+title PayLink - Relational Database ERD (Phase 1)
+
+left to right direction
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #222222
+skinparam ArrowColor #526477
+skinparam ArrowFontColor #222222
+skinparam PackageFontColor #222222
+skinparam NoteFontColor #222222
+skinparam NoteBackgroundColor #FFF8E8
+skinparam packageStyle rectangle
+skinparam entity {
+    BackgroundColor White
+    BorderColor #43546A
+    FontSize 11
+    FontColor #222222
+}
+skinparam nodesep 35
+skinparam ranksep 55
+
+' =========================================
+' 1. CUSTOMER AND WALLET MANAGEMENT
+' =========================================
+
+package "1. Customer and Wallet" #EAF3FF {
+
+entity "customers" as customers {
+    * customer_id : UUID <<PK>>
+    --
+    * name : VARCHAR(150)
+    * phone_number : VARCHAR(20) <<UQ>>
+    * created_at : TIMESTAMP
+}
+
+entity "accounts" as accounts {
+    * account_id : UUID <<PK>>
+    --
+    * customer_id : UUID <<FK, UQ>>
+    * policy_id : UUID <<FK>>
+    * verification_level : VARCHAR(20)
+    * status : VARCHAR(20)
+    blocked_until : TIMESTAMP
+    * created_at : TIMESTAMP
+}
+
+entity "agents" as agents {
+    * agent_id : UUID <<PK>>
+    --
+    * name : VARCHAR(150)
+    * contact_number : VARCHAR(20)
+    * created_at : TIMESTAMP
+}
+
+entity "wallets" as wallets {
+    * wallet_id : UUID <<PK>>
+    --
+    account_id : UUID <<FK, UQ>>
+    agent_id : UUID <<FK, UQ>>
+    * currency : CHAR(3)
+    * created_at : TIMESTAMP
+}
+
+}
+
+' =========================================
+' 2. FINANCIAL LEDGER
+' =========================================
+
+package "2. Financial Ledger" #E8F6ED {
+
+entity "top_ups" as top_ups {
+    * top_up_id : UUID <<PK>>
+    --
+    * wallet_id : UUID <<FK>>
+    agent_id : UUID <<FK>>
+    * amount : DECIMAL(18,2)
+    * method : VARCHAR(20)
+    * status : VARCHAR(20)
+    failure_reason : VARCHAR(255)
+    * created_at : TIMESTAMP
+}
+
+entity "ledger_entries" as ledger_entries {
+    * entry_id : UUID <<PK>>
+    --
+    * wallet_id : UUID <<FK>>
+    payment_id : UUID <<FK>>
+    top_up_id : UUID <<FK>>
+    commission_id : UUID <<FK>>
+    * balance_type : VARCHAR(20)
+    * entry_type : VARCHAR(30)
+    * amount : DECIMAL(18,2)
+    * description : VARCHAR(255)
+    * created_at : TIMESTAMP
+}
+
+}
+
+' =========================================
+' 3. BILLER CATALOG
+' =========================================
+
+package "3. Biller Catalog" #FFF3DC {
+
+entity "billers" as billers {
+    * biller_id : UUID <<PK>>
+    --
+    * name : VARCHAR(150)
+    * status : VARCHAR(20)
+    * created_at : TIMESTAMP
+}
+
+entity "biller_services" as biller_services {
+    * service_id : UUID <<PK>>
+    --
+    * biller_id : UUID <<FK>>
+    * name : VARCHAR(150)
+    * min_amount : DECIMAL(18,2)
+    * max_amount : DECIMAL(18,2)
+    * status : VARCHAR(20)
+}
+
+entity "service_input_fields" as service_input_fields {
+    * field_id : UUID <<PK>>
+    --
+    * service_id : UUID <<FK>>
+    * field_name : VARCHAR(100)
+    * field_type : VARCHAR(30)
+    * is_required : BOOLEAN
+}
+
+entity "bill_inquiries" as bill_inquiries {
+    * inquiry_id : UUID <<PK>>
+    --
+    * service_id : UUID <<FK>>
+    * wallet_id : UUID <<FK>>
+    * bill_amount : DECIMAL(18,2)
+    * fee_amount : DECIMAL(18,2)
+    * total_amount : DECIMAL(18,2)
+    * created_at : TIMESTAMP
+}
+
+}
+
+' =========================================
+' 4. PAYMENT PROCESSING
+' =========================================
+
+package "4. Payment Processing" #F2EAFE {
+
+entity "payments" as payments {
+    * payment_id : UUID <<PK>>
+    --
+    * reference : VARCHAR(100) <<UQ>>
+    * idempotency_key : VARCHAR(150) <<UQ>>
+    * wallet_id : UUID <<FK>>
+    * service_id : UUID <<FK>>
+    agent_id : UUID <<FK>>
+    inquiry_id : UUID <<FK, UQ>>
+    fee_rule_id : UUID <<FK>>
+    promotion_id : UUID <<FK>>
+    * bill_amount : DECIMAL(18,2)
+    * fee_amount : DECIMAL(18,2)
+    * total_amount : DECIMAL(18,2)
+    * status : VARCHAR(30)
+    failure_reason : VARCHAR(255)
+    * created_at : TIMESTAMP
+    * updated_at : TIMESTAMP
+}
+
+entity "payment_input_values" as payment_input_values {
+    * value_id : UUID <<PK>>
+    --
+    * payment_id : UUID <<FK>>
+    * field_id : UUID <<FK>>
+    * field_value : VARCHAR(255)
+}
+
+entity "holds" as holds {
+    * hold_id : UUID <<PK>>
+    --
+    * payment_id : UUID <<FK, UQ>>
+    * amount : DECIMAL(18,2)
+    * status : VARCHAR(20)
+    * created_at : TIMESTAMP
+    released_at : TIMESTAMP
+}
+
+entity "payment_status_history" as payment_status_history {
+    * history_id : UUID <<PK>>
+    --
+    * payment_id : UUID <<FK>>
+    previous_status : VARCHAR(30)
+    * new_status : VARCHAR(30)
+    * changed_at : TIMESTAMP
+    reason : VARCHAR(255)
+}
+
+}
+
+' =========================================
+' 5. FEES, LIMITS AND COMMISSIONS
+' =========================================
+
+package "5. Fees and Limits" #FFF0E5 {
+
+entity "fee_rules" as fee_rules {
+    * fee_rule_id : UUID <<PK>>
+    --
+    * service_id : UUID <<FK>>
+    * calculation_type : VARCHAR(20)
+    fixed_amount : DECIMAL(18,2)
+    percentage : DECIMAL(9,6)
+    minimum_fee : DECIMAL(18,2)
+    tier_threshold : DECIMAL(18,2)
+    tier_lower_fee : DECIMAL(18,2)
+    tier_upper_fee : DECIMAL(18,2)
+    * effective_from : TIMESTAMP
+    effective_to : TIMESTAMP
+}
+
+entity "promotions" as promotions {
+    * promotion_id : UUID <<PK>>
+    --
+    * biller_id : UUID <<FK>>
+    * start_date : DATE
+    * end_date : DATE
+    * status : VARCHAR(20)
+}
+
+entity "commissions" as commissions {
+    * commission_id : UUID <<PK>>
+    --
+    * payment_id : UUID <<FK, UQ>>
+    * agent_id : UUID <<FK>>
+    * amount : DECIMAL(18,2)
+    * rate : DECIMAL(9,6)
+    * status : VARCHAR(20)
+    * created_at : TIMESTAMP
+}
+
+entity "payment_limit_policies" as payment_limit_policies {
+    * policy_id : UUID <<PK>>
+    --
+    * min_payment : DECIMAL(18,2)
+    * max_payment : DECIMAL(18,2)
+    * basic_daily_limit : DECIMAL(18,2)
+    * verified_daily_limit : DECIMAL(18,2)
+    * effective_from : TIMESTAMP
+    effective_to : TIMESTAMP
+}
+
+}
+
+' =========================================
+' 6. NOTIFICATIONS AND AUDIT
+' =========================================
+
+package "6. Notifications and Audit" #E6F6F7 {
+
+entity "notifications" as notifications {
+    * notification_id : UUID <<PK>>
+    --
+    * payment_id : UUID <<FK>>
+    * channel : VARCHAR(20)
+    * message : TEXT
+    * status : VARCHAR(20)
+    * retry_count : INTEGER
+    failure_reason : VARCHAR(255)
+    * created_at : TIMESTAMP
+}
+
+entity "notification_attempts" as notification_attempts {
+    * attempt_id : UUID <<PK>>
+    --
+    * notification_id : UUID <<FK>>
+    * attempt_number : INTEGER
+    * status : VARCHAR(20)
+    error_message : VARCHAR(255)
+    * attempted_at : TIMESTAMP
+}
+
+entity "audit_logs" as audit_logs {
+    * audit_id : UUID <<PK>>
+    --
+    ledger_entry_id : UUID <<FK, UQ>>
+    * actor_type : VARCHAR(20)
+    actor_id : UUID
+    * action : VARCHAR(100)
+    * entity_type : VARCHAR(100)
+    * entity_id : UUID
+    * reason : TEXT
+    old_values : TEXT
+    new_values : TEXT
+    * created_at : TIMESTAMP
+}
+
+}
+
+' =========================================
+' 7. RECONCILIATION
+' =========================================
+
+package "7. Settlement and Reconciliation" #F3F3F3 {
+
+entity "settlement_files" as settlement_files {
+    * file_id : UUID <<PK>>
+    --
+    * biller_id : UUID <<FK>>
+    * settlement_date : DATE
+    * received_at : TIMESTAMP
+    * status : VARCHAR(20)
+}
+
+entity "settlement_records" as settlement_records {
+    * record_id : UUID <<PK>>
+    --
+    * file_id : UUID <<FK>>
+    payment_id : UUID <<FK>>
+    * external_reference : VARCHAR(100)
+    * amount : DECIMAL(18,2)
+    * settlement_status : VARCHAR(30)
+}
+
+entity "reconciliation_reports" as reconciliation_reports {
+    * report_id : UUID <<PK>>
+    --
+    * file_id : UUID <<FK>>
+    * reconciliation_date : DATE
+    * total_matched : INTEGER
+    * total_discrepancies : INTEGER
+    * status : VARCHAR(20)
+    * created_at : TIMESTAMP
+}
+
+entity "reconciliation_items" as reconciliation_items {
+    * item_id : UUID <<PK>>
+    --
+    * report_id : UUID <<FK>>
+    settlement_record_id : UUID <<FK>>
+    payment_id : UUID <<FK>>
+    * result : VARCHAR(30)
+    details : VARCHAR(255)
+}
+
+}
+
+' =========================================
+' CROW'S FOOT RELATIONSHIPS
+' =========================================
+
+customers ||--|| accounts : owns
+accounts ||--o| wallets : has
+agents ||--o| wallets : owns
+accounts }o--|| payment_limit_policies : follows
+
+wallets ||--o{ top_ups : receives
+agents |o--o{ top_ups : handles
+wallets ||--o{ ledger_entries : records
+
+billers ||--o{ biller_services : offers
+biller_services ||--o{ service_input_fields : defines
+biller_services ||--o{ bill_inquiries : queried
+wallets ||--o{ bill_inquiries : requests
+
+wallets ||--o{ payments : funds
+biller_services ||--o{ payments : processes
+agents |o--o{ payments : submits
+bill_inquiries |o--o| payments : precedes
+
+payments ||--o{ payment_input_values : contains
+service_input_fields ||--o{ payment_input_values : values
+
+payments ||--o| holds : reserves
+payments ||--o{ payment_status_history : transitions
+
+biller_services ||--o{ fee_rules : has
+fee_rules |o--o{ payments : applied
+billers ||--o{ promotions : offers
+promotions |o--o{ payments : applied
+
+payments ||--o| commissions : earns
+agents ||--o{ commissions : receives
+
+payments |o--o{ ledger_entries : posts
+top_ups |o--o{ ledger_entries : posts
+commissions |o--o{ ledger_entries : credits
+
+payments ||--o{ notifications : triggers
+notifications ||--o{ notification_attempts : attempts
+ledger_entries |o--|| audit_logs : audited
+
+billers ||--o{ settlement_files : sends
+settlement_files ||--o{ settlement_records : contains
+payments |o--o{ settlement_records : matched
+settlement_files ||--o{ reconciliation_reports : checked
+reconciliation_reports ||--o{ reconciliation_items : contains
+settlement_records |o--o{ reconciliation_items : compared
+payments |o--o{ reconciliation_items : compared
+
+note bottom of wallets
+  No stored available or held balance.
+  Both are derived from signed ledger entries.
+end note
+
+note bottom of ledger_entries
+  Immutable after posting.
+  Signed amount changes Available or Held.
+  Every entry requires an audit record.
+end note
+
+note bottom of payments
+  Idempotency key and reference are unique.
+  Unknown keeps funds held.
+  Fee amount is a historical snapshot.
+end note
+
+note bottom of audit_logs
+  Financial audit: ledger_entry_id populated.
+  Admin audit: ledger_entry_id is NULL.
+  actor_type identifies system or human actor.
+end note
+
+@enduml

@@ -1,0 +1,154 @@
+@startuml
+left to right direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontColor #172334
+skinparam ArrowColor #475569
+
+skinparam actor {
+    FontColor #172334
+    BorderColor #334155
+    BackgroundColor #FFFFFF
+}
+
+skinparam usecase {
+    BackgroundColor #EFF6FF
+    BorderColor #45678A
+    FontColor #172334
+}
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #334155
+    FontColor #172334
+}
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #CBD5E1
+    FontColor #172334
+}
+
+actor "Customer" as Customer
+actor "Agent" as Agent
+actor "System\nAdministrator" as Admin
+actor "Support\nEmployee" as Support
+actor "Finance &\nAccounting" as Finance
+
+rectangle "PayLink Backend System" {
+
+    package "Accounts & Wallets" {
+        usecase "Register Account" as UC_Register
+        usecase "Upgrade Verification" as UC_Verify
+        usecase "View Wallet Balance" as UC_Balance
+        usecase "View Transactions" as UC_History
+        usecase "Card Wallet Top-Up" as UC_Card
+        usecase "Cash Wallet Top-Up" as UC_Cash
+        usecase "View Agent Wallet\n& Commissions" as UC_AgentWallet
+    }
+
+    package "Biller Catalog & Inquiry" {
+        usecase "Manage Billers\n& Services" as UC_ManageBillers
+        usecase "Browse Billers\n& Services" as UC_Browse
+        usecase "Inquire About Bill" as UC_Inquiry
+        usecase "Determine Service Fee" as UC_Fee
+    }
+
+    package "Payments & Processing" {
+        usecase "Pay Bill" as UC_Pay
+        usecase "Pay Bill for\nCustomer" as UC_AgentPay
+        usecase "Process Wallet\nPayment" as UC_Process
+        usecase "Enforce Payment\nControls" as UC_Controls
+        usecase "View Payment Outcome" as UC_Outcome
+        usecase "Handle Biller Callback" as UC_Callback
+        usecase "Re-query Unknown\nPayment" as UC_Requery
+    }
+
+    package "Notifications" {
+        usecase "Send Payment\nNotification" as UC_Notify
+        usecase "Retry Failed\nNotification" as UC_Retry
+    }
+
+    package "Administration & Support" {
+        usecase "Configure Fees\n& Promotions" as UC_ConfigFees
+        usecase "Configure Payment Limits" as UC_ConfigLimits
+        usecase "View Daily\nBusiness Reports" as UC_Reports
+        usecase "Search Payment" as UC_Search
+        usecase "View Payment\nStatus History" as UC_StatusHistory
+        usecase "Block / Unblock\nAccount" as UC_Block
+        usecase "Review Undelivered\nNotifications" as UC_Undelivered
+        usecase "Review Reconciliation\nDiscrepancies" as UC_Discrepancies
+    }
+
+    package "Finance, Audit & Reconciliation" {
+        usecase "Review Wallet Ledger" as UC_Ledger
+        usecase "Review Audit Trail" as UC_Audit
+        usecase "Reconcile Biller\nSettlement" as UC_Reconcile
+        usecase "View Reconciliation\nReports" as UC_ReconReport
+    }
+}
+
+actor "External Biller\nSystem" as Biller
+actor "Notification\nProvider" as Provider
+
+' Customer associations
+Customer -- UC_Register
+Customer -- UC_Balance
+Customer -- UC_History
+Customer -- UC_Card
+Customer -- UC_Browse
+Customer -- UC_Inquiry
+Customer -- UC_Pay
+Customer -- UC_Outcome
+
+' Agent associations
+Agent -- UC_Cash
+Agent -- UC_AgentPay
+Agent -- UC_AgentWallet
+
+' Administrator associations
+Admin -- UC_Verify
+Admin -- UC_ManageBillers
+Admin -- UC_ConfigFees
+Admin -- UC_ConfigLimits
+Admin -- UC_Reports
+
+' Support associations
+Support -- UC_Search
+Support -- UC_StatusHistory
+Support -- UC_Block
+Support -- UC_Undelivered
+Support -- UC_Discrepancies
+
+' Finance associations
+Finance -- UC_Ledger
+Finance -- UC_Audit
+Finance -- UC_Reconcile
+Finance -- UC_ReconReport
+
+' External biller interactions
+Biller -- UC_Inquiry
+Biller -- UC_Process
+Biller -- UC_Callback
+Biller -- UC_Requery
+Biller -- UC_Reconcile
+
+' Notification provider interaction
+Provider -- UC_Notify
+
+' Required reusable behavior
+UC_Inquiry ..> UC_Fee : <<include>>
+UC_Pay ..> UC_Process : <<include>>
+UC_AgentPay ..> UC_Process : <<include>>
+UC_Process ..> UC_Controls : <<include>>
+
+note right of UC_Notify
+  Triggered after payment completion or failure,
+  including callback or reconciliation outcomes.
+end note
+
+' Conditional notification retry
+UC_Retry ..> UC_Notify : <<extend>> [delivery failed]
+
+@enduml
