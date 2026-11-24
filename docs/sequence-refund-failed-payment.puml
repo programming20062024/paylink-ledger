@@ -1,0 +1,41 @@
+@startuml
+title PayLink - Sequence: Refund a Failed Payment (Failed -> Refunded)
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #CFAC62
+autonumber
+
+participant "BillerGateway" as BG
+participant "PaymentService" as PS
+participant "Payment" as P
+participant "WalletService" as W
+participant "Hold" as H
+participant "AuditLog" as A
+participant "NotificationService" as N
+actor "Customer" as C
+
+BG -> PS : onBillerRefused(paymentId, errorCode)
+note right of PS
+    The same steps run when an Unknown payment
+    later becomes Failed (re-query refusal or
+    reconciliation finds no payment).
+end note
+
+PS -> PS : translate errorCode to a clear reason
+PS -> P : transitionTo(Failed, reason)
+
+PS -> W : releaseHold(paymentId)
+W -> H : release()
+W -> W : post ledger entries\nHeld -total, Available +total
+W -> A : write audit record for each ledger entry
+W --> PS : hold released
+
+PS -> P : transitionTo(Refunded)
+
+PS -> N : notify(Failed, reason) by SMS and push
+N --> C : SMS and push with the failure reason
+
+@enduml
