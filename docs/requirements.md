@@ -423,7 +423,7 @@ Priority: Could
 | FR-24 | Should | US-44, US-45 | Yes |
 | FR-25 | Must | US-46, US-47 | Yes |
 | FR-26 | Should | US-48, US-49 | Yes |
-| FR-27 | Could | None in the final list | No -  (Could) |
+| FR-27 | Could | None in the final list | No -  (Could), deferred |
 | FR-28 | Could | US-50, US-51 | Yes |
 
 ---
@@ -445,37 +445,37 @@ Priority: Could
 
 | Question | Related | Proposed default | Decision |
 |---|---|---|---|
-| 1 Who upgrades an account to verified, and what proof is needed? | FR-2, US-2 | The system administrator does it; no real ID check, it is simulated | |
-| 2 Are there minimum, maximum or fee values for top-ups? | FR-4, US-5, US-6 | None in Phase 1; values are kept in configuration so they can be added | |
-| 3 How is a cash top-up recorded against the agent? | FR-4, US-6 | A ledger entry on the customer wallet that shows the agent as the source | |
-| 4 Which details are required to register? | FR-1, US-1 | Name and phone number | |
-| 5 Do the limits count the bill amount only, or amount plus fee? | FR-18, US-32, US-33 | Single-payment limit: bill amount. Daily limit: total charged (amount plus fee), as in the stories | |
-| 6 Can a disabled biller be re-enabled? (The brief says add, edit, disable only.) | FR-6, US-10 | Yes; this is our assumption | |
+| 1 Who upgrades an account to verified, and what proof is needed? | FR-2, US-2 | The system administrator does it; no real ID check, it is simulated | Adopted |
+| 2 Are there minimum, maximum or fee values for top-ups? | FR-4, US-5, US-6 | None in Phase 1; values are kept in configuration so they can be added | Adopted |
+| 3 How is a cash top-up recorded against the agent? | FR-4, US-6 | A ledger entry on the customer wallet that shows the agent as the source | Adopted |
+| 4 Which details are required to register? | FR-1, US-1 | Name and phone number | Adopted |
+| 5 Do the limits count the bill amount only, or amount plus fee? | FR-18, US-32, US-33 | Single-payment limit: bill amount. Daily limit: total charged (amount plus fee), as in the stories | Adopted |
+| 6 Can a disabled biller be re-enabled? (The brief says add, edit, disable only.) | FR-6, US-10 | Yes; this is our assumption | Adopted |
 
 **billers and payments**
 
 | Question | Related | Proposed default | Decision |
 |---|---|---|---|
-| 7 When an agent pays for a customer, whose wallet is debited? | FR-17, US-30 | The customer's wallet; the agent is only the channel | |
-| 8 Is the agent commission 40% of zero when a promotion makes the fee 0? | FR-16, FR-17 | Yes, so no commission is credited | |
-| 9 Are the retries after 1, 5 and 15 minutes counted from the moment the payment became Unknown, or each after the previous one? | FR-13, US-25 | All counted from the moment it became Unknown | |
-| 10 After TopUpNet replies "accepted", which state is the payment in, and what if the callback never comes? | FR-14, US-26, US-28 | It stays SentToBiller until the callback; a missing callback is settled by reconciliation | |
-| 11 NetCo has no live inquiry. How does the customer see the amount and fee? Can a promotion apply to internet? | FR-15, FR-16, US-14 | The customer enters the amount; the fee comes from the tier rule; a promotion may apply to any one chosen biller. NetCo is optional, but we cover its fee rule because FR-16 is Must | |
+| 7 When an agent pays for a customer, whose wallet is debited? | FR-17, US-30 | The customer's wallet; the agent is only the channel | Adopted |
+| 8 Is the agent commission 40% of zero when a promotion makes the fee 0? | FR-16, FR-17 | Yes, so no commission is credited | Adopted |
+| 9 Are the retries after 1, 5 and 15 minutes counted from the moment the payment became Unknown, or each after the previous one? | FR-13, US-25 | All counted from the moment it became Unknown | Adopted |
+| 10 After TopUpNet replies "accepted", which state is the payment in, and what if the callback never comes? | FR-14, US-26, US-28 | It stays SentToBiller until the callback; a missing callback is settled by reconciliation | Adopted |
+| 11 NetCo has no live inquiry. How does the customer see the amount and fee? Can a promotion apply to internet? | FR-15, FR-16, US-14 | The customer enters the amount; the fee comes from the tier rule; a promotion may apply to any one chosen biller. NetCo is optional, but we cover its fee rule because FR-16 is Must | Adopted |
 
 **fraud and Support**
 
 | Question | Related | Proposed default | Decision |
 |---|---|---|---|
-| 12 Velocity: does the 60-second window slide, and do rejected attempts count? | FR-19, US-34 | A sliding window; every started payment counts | |
-| 13 Can support unblock an account blocked automatically by the velocity rule before the 10 minutes end? | FR-19, FR-21, US-35, US-39 | Yes | |
+| 12 Velocity: does the 60-second window slide, and do rejected attempts count? | FR-19, US-34 | A sliding window; every started payment counts | Adopted |
+| 13 Can support unblock an account blocked automatically by the velocity rule before the 10 minutes end? | FR-19, FR-21, US-35, US-39 | Yes | Adopted |
 
 **Notification audit and reconciliation**
 
 | Question | Related | Proposed default | Decision |
 |---|---|---|---|
-| 14 Do push messages also get retried? What is the gap between retries? If the SMS fails and the push succeeds, what is the status? | FR-22, FR-23, US-42, US-43 | The same 3-retry rule for every channel; the gap is configurable (the brief gives none); the status is kept per channel | |
-| 15 In the audit log, who is "who" for automatic movements like fees? Does "admin action" include support block and unblock? | FR-25, US-46, US-47 | "System" for automatic movements; yes, block and unblock are included | |
-| 16 When does the nightly reconciliation run? Can an Unknown payment missing from today's file appear in tomorrow's file (TopUpNet and NetCo answer late)? | FR-26, US-48, US-49 | A fixed time set in configuration; a payment is marked Failed only after the file of the day it was sent | |
-| 17 A payment is in the settlement file but PayLink has no record of it. What happens? | FR-26, US-49 | It is flagged in the report and nothing is created automatically (our assumption) | |
-| 18 "Daily totals": counts or amounts? Which day? Does "failures" include Rejected? | FR-28, US-50, US-51 | Both the count and the amount; the current day; Failed only | |
-| 19 Do Regulators see the audit log directly? They appear once in the brief ("may face regulators"). | Stakeholders, FR-25 | No screen; PayLink staff provide the log on request | |
+| 14 Do push messages also get retried? What is the gap between retries? If the SMS fails and the push succeeds, what is the status? | FR-22, FR-23, US-42, US-43 | The same 3-retry rule for every channel; the gap is configurable (the brief gives none); the status is kept per channel | Adopted |
+| 15 In the audit log, who is "who" for automatic movements like fees? Does "admin action" include support block and unblock? | FR-25, US-46, US-47 | "System" for automatic movements; yes, block and unblock are included | Adopted |
+| 16 When does the nightly reconciliation run? Can an Unknown payment missing from today's file appear in tomorrow's file (TopUpNet and NetCo answer late)? | FR-26, US-48, US-49 | A fixed time set in configuration; a payment is marked Failed only after the file of the day it was sent | Adopted |
+| 17 A payment is in the settlement file but PayLink has no record of it. What happens? | FR-26, US-49 | It is flagged in the report and nothing is created automatically (our assumption) | Adopted |
+| 18 "Daily totals": counts or amounts? Which day? Does "failures" include Rejected? | FR-28, US-50, US-51 | Both the count and the amount; the current day; Failed only | Adopted |
+| 19 Do Regulators see the audit log directly? They appear once in the brief ("may face regulators"). | Stakeholders, FR-25 | No screen; PayLink staff provide the log on request | Adopted |
