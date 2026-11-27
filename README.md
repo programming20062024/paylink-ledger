@@ -4,7 +4,24 @@
 
 PayLink is a university Software Design & Architecture project inspired by the operational challenges of wallet and bill-payment services in Egypt. Customers fund wallets and pay electricity, water, mobile, and internet bills; agents can collect cash and facilitate payments. The system must handle uncertainty, failed integrations, duplicate requests, and accurate financial accounting.
 
-> **Project status — Phase 1 (design):** Requirements and initial design artifacts have been drafted. The backend, database migration scripts, Docker setup, and CI pipeline should not be considered implemented merely because they appear in the planned structure below.
+**Phase 1** includes the requirements pack, design diagrams, and a Docker and CI foundation. The application exposes `GET /health`. Wallet and bill-payment functionality is planned for Phase 2.
+
+## Technology stack
+
+- **Backend:** Python 3.12 with FastAPI and Uvicorn.
+- **Database:** PostgreSQL 16.
+- **Local development and CI:** Docker Compose and GitHub Actions.
+
+## Run locally
+
+Start Docker Desktop, then run these commands from the repository root in PowerShell.
+
+```powershell
+docker compose -p paylink up -d --build --wait
+Invoke-RestMethod http://localhost:8000/health
+```
+
+Both `app` and `db` should be healthy, and the endpoint should return `{"status":"ok"}`. Run `docker compose -p paylink down` to stop the stack.
 
 ## Project scope
 
@@ -24,43 +41,48 @@ PayLink is a university Software Design & Architecture project inspired by the o
 5. **Unknown is not Failed.** Retain held funds while an uncertain payment is investigated or re-queried; release/consume funds only through valid lifecycle transitions.
 6. **Audit money movements.** Every posted ledger movement requires a corresponding audit record; administrative changes also require audit trails.
 
-See [`docs/design/money-decimal-convention.md`](docs/design/money-decimal-convention.md) for the proposed rounding and posting policy. The requirements pack's question Q5 uses bill amount for the single-payment limit and total charged (bill + fee) for the daily limit. Q8 proposes zero agent commission when a promotion reduces the fee to zero; consult `requirements.md` §6 to verify decision approval.
+See [`docs/design/money-decimal-convention.md`](docs/design/money-decimal-convention.md) for the proposed rounding and posting policy. The requirements pack's question Q5 uses bill amount for the single-payment limit and total charged (bill + fee) for the daily limit. Q8 proposes zero agent commission when a promotion reduces the fee to zero. See [the decisions log](docs/requirements.md#6-questions-ambiguities-and-decisions) for approval status.
 
 ## Documentation
 
 | Document | Purpose |
 | --- | --- |
-| [`requirements.md`](requirements.md) | Functional requirements, user stories, NFRs, and open design decisions |
+| [`docs/requirements.md`](docs/requirements.md) | Functional requirements, user stories, NFRs, and open design decisions |
 | [`requirements.pdf`](requirements.pdf) | PDF copy of the requirements pack |
 | [`docs/design/domain-class.puml`](docs/design/domain-class.puml) | Conceptual classes and relationships |
 | [`docs/design/er-diagram.puml`](docs/design/er-diagram.puml) | Logical database entities, keys, and cardinalities |
 | [`docs/design/use-case.puml`](docs/design/use-case.puml) | Actors, system boundary, and use cases |
+| [`docs/design/sequence-pay-bill.puml`](docs/design/sequence-pay-bill.puml) | Wallet bill payment flow |
+| [`docs/design/sequence-refund-failed-payment.puml`](docs/design/sequence-refund-failed-payment.puml) | Release of held funds after payment failure |
+| [`docs/design/state-payment-lifecycle.puml`](docs/design/state-payment-lifecycle.puml) | Payment states and allowed transitions |
+| [`docs/architecture-hexagonal-modular-monolith.puml`](docs/architecture-hexagonal-modular-monolith.puml) | Module boundaries and ports |
 | [`docs/design/money-decimal-convention.md`](docs/design/money-decimal-convention.md) | Monetary precision, rounding, and ledger conventions |
 | [`docs/prompt-log.md`](docs/prompt-log.md) | Prompts, AI-generated outputs, critical review, and corrections |
 
-The links to design files will work once those files have been committed at the paths shown. Additional sequence and payment-state diagrams belong in `docs/design/` when authored.
-
-## Planned repository layout
+## Repository layout
 
 ```text
 .
 ├── README.md
-├── requirements.md
 ├── requirements.pdf
 ├── docs/
+│   ├── architecture-hexagonal-modular-monolith.puml
 │   ├── prompt-log.md
+│   ├── requirements.md
 │   └── design/
 │       ├── domain-class.puml
 │       ├── er-diagram.puml
-│       ├── use-case.puml
-│       └── money-decimal-convention.md
-├── src/                    # planned backend implementation
-├── tests/                  # planned automated tests
-├── .github/workflows/      # planned CI configuration
-└── docker-compose.yml      # planned local stack
+│       ├── money-decimal-convention.md
+│       ├── sequence-pay-bill.puml
+│       ├── sequence-refund-failed-payment.puml
+│       ├── state-payment-lifecycle.puml
+│       └── use-case.puml
+├── app/                    # FastAPI application scaffold
+├── tests/                  # Health endpoint test
+├── .github/workflows/      # GitHub Actions CI
+├── Dockerfile              # Application image
+└── docker-compose.yml      # Application and PostgreSQL
 ```
-
-**Do not create placeholder code, tests, or deployment configuration just to match this illustration.** Add those files as they become executable and useful. The backend language, framework, and database engine have not been established here.
 
 ## Quality targets from the requirements pack
 
@@ -98,4 +120,4 @@ Use descriptive commit messages and identify significant AI assistance in the co
 - **Phase 1:** requirements, design models, and documented AI-assisted decisions and corrections.
 - **Phase 2:** implementation, biller integrations, database persistence, automated tests, Docker Compose, CI, and quality verification.
 
-For scope and priority, `requirements.md` is authoritative. Items marked proposed in its decisions section require team confirmation before being treated as approved architecture.
+For scope and priority, [the requirements pack](docs/requirements.md) is authoritative. Items marked proposed in its decisions section require team confirmation before being treated as approved architecture.
