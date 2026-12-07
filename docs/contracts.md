@@ -1,0 +1,434 @@
+\# PayLink – Module Contracts
+
+
+
+\*\*Status:\*\* Draft – Pending Team Approval  
+
+\*\*Architecture:\*\* Modular Monolith  
+
+\*\*Backend:\*\* Python + FastAPI  
+
+\*\*Database:\*\* PostgreSQL
+
+
+
+\## 1. General Rules
+
+
+
+\- All monetary values must use Python `Decimal`.
+
+\- Database monetary columns use `NUMERIC(18,2)` as proposed in the existing money convention.
+
+\- Never use `float` for money.
+
+\- Currency is EGP.
+
+\- Every money movement must be recorded in the ledger.
+
+\- Wallet balances must be calculated from ledger entries, not overwritten directly.
+
+\- Every money movement and admin action must be recorded in the audit log.
+
+\- Database operations involving money must be atomic.
+
+
+
+\## 2. Database Schema
+
+
+
+We will use the existing ER diagram (`docs/design/er-diagram.puml`) as the starting point for the database schema.
+
+
+
+The main tables are:
+
+
+
+\### Accounts \& Wallet
+
+\- `customers`
+
+\- `accounts`
+
+\- `agents`
+
+\- `wallets`
+
+
+
+\### Ledger
+
+\- `top\_ups`
+
+\- `ledger\_entries`
+
+
+
+\### Biller Catalog
+
+\- `billers`
+
+\- `biller\_services`
+
+\- `service\_input\_fields`
+
+\- `bill\_inquiries`
+
+
+
+\### Payment Processing
+
+\- `payments`
+
+\- `payment\_input\_values`
+
+\- `holds`
+
+\- `payment\_status\_history`
+
+
+
+\### Fees \& Limits
+
+\- `fee\_rules`
+
+\- `promotions`
+
+\- `commissions`
+
+\- `payment\_limit\_policies`
+
+
+
+\### Notifications \& Audit
+
+\- `notifications`
+
+\- `notification\_attempts`
+
+\- `audit\_logs`
+
+
+
+\### Settlement \& Reconciliation
+
+\- `settlement\_files`
+
+\- `settlement\_records`
+
+\- `reconciliation\_reports`
+
+\- `reconciliation\_items`
+
+
+
+The detailed columns and relationships will follow the existing ER diagram and be confirmed by the team.
+
+
+
+\## 3. Module Interfaces
+
+
+
+\### 3.1 WalletService
+
+
+
+Responsible for wallet and ledger operations.
+
+
+
+Main methods:
+
+
+
+\- `get\_balance(wallet\_id)`
+
+\- `get\_history(wallet\_id)`
+
+\- `top\_up(wallet\_id, amount, actor\_id)`
+
+\- `hold(wallet\_id, amount, reference)`
+
+\- `release(hold\_id)`
+
+\- `charge(hold\_id)`
+
+\- `refund(payment\_id, amount)`
+
+
+
+Rules:
+
+\- Reject zero or negative amounts.
+
+\- Reject operations when the available balance is insufficient.
+
+\- Do not allow the available balance to become negative.
+
+\- Record every balance movement in the ledger.
+
+
+
+\### 3.2 AuditService
+
+
+
+Responsible for recording system and admin actions.
+
+
+
+Main method:
+
+
+
+`log(actor\_id, action, entity, entity\_id, reason=None, metadata=None)`
+
+
+
+Each audit record should include:
+
+\- Actor: who performed the action.
+
+\- Action: what happened.
+
+\- Entity: what was affected.
+
+\- Entity ID: the affected record.
+
+\- Timestamp: when it happened.
+
+\- Reason: why it happened, when applicable.
+
+\- Metadata: additional details, when needed.
+
+
+
+\### 3.3 BillerAdapter
+
+
+
+Responsible for communicating with billers.
+
+
+
+Main methods:
+
+
+
+\- `inquire(service\_id, customer\_inputs)`
+
+\- `pay(payment\_data)`
+
+
+
+Each biller will have an adapter that follows the same interface.
+
+
+
+\### 3.4 FeeCalculator
+
+
+
+Responsible for calculating service fees.
+
+
+
+Main method:
+
+
+
+`calculate(amount, service\_id, customer\_id=None)`
+
+
+
+The result must use `Decimal`.
+
+
+
+\## 4. Internal Events
+
+
+
+Modules will communicate using the following business events.
+
+
+
+\### PaymentCompleted
+
+
+
+Sent when a payment is confirmed successfully.
+
+
+
+Payload:
+
+\- `payment\_id`
+
+\- `customer\_id`
+
+\- `amount`
+
+\- `fee`
+
+\- `total`
+
+\- `timestamp`
+
+
+
+\### PaymentFailed
+
+
+
+Sent when a payment fails.
+
+
+
+Payload:
+
+\- `payment\_id`
+
+\- `customer\_id`
+
+\- `reason`
+
+\- `timestamp`
+
+
+
+\### PaymentUnknown
+
+
+
+Sent when the biller response is unknown, for example after a timeout.
+
+
+
+Payload:
+
+\- `payment\_id`
+
+\- `customer\_id`
+
+\- `reference`
+
+\- `reason`
+
+\- `timestamp`
+
+
+
+Notifications and Reconciliation modules can use these events.
+
+
+
+\## 5. API Endpoints
+
+
+
+The following endpoint names are proposed as the initial API contract.
+
+
+
+\### Accounts
+
+\- `POST /api/accounts/register`
+
+\- `POST /api/accounts/{account\_id}/verify`
+
+
+
+\### Wallet
+
+\- `GET /api/wallets/{wallet\_id}/balance`
+
+\- `GET /api/wallets/{wallet\_id}/history`
+
+\- `POST /api/wallets/{wallet\_id}/top-up`
+
+
+
+\### Biller Catalog
+
+\- `GET /api/billers`
+
+\- `GET /api/billers/{biller\_id}/services`
+
+\- `GET /api/services/{service\_id}/fields`
+
+\- `POST /api/admin/billers`
+
+\- `PUT /api/admin/billers/{biller\_id}`
+
+\- `PATCH /api/admin/billers/{biller\_id}/disable`
+
+\- `POST /api/admin/services`
+
+\- `PUT /api/admin/services/{service\_id}`
+
+\- `PATCH /api/admin/services/{service\_id}/disable`
+
+
+
+\### Payments
+
+\- `POST /api/payments/inquire`
+
+\- `POST /api/payments`
+
+\- `GET /api/payments/{payment\_id}`
+
+\- `GET /api/payments/reference/{reference}`
+
+
+
+\## 6. Important Payment Rules
+
+
+
+1\. Every payment must have a unique reference.
+
+2\. Duplicate requests must not charge the customer twice.
+
+3\. Money must be held before sending the payment to the biller.
+
+4\. Successful payments finalize the hold.
+
+5\. Failed payments release the hold.
+
+6\. Unknown payments keep the money held until their status is resolved.
+
+7\. Every financial movement must have an audit record.
+
+8\. Money-related database operations must be atomic.
+
+
+
+\## 7. Team Responsibilities
+
+
+
+\- \*\*Person 1:\*\* Accounts, Wallet, Ledger, Biller Catalog and Audit Log.
+
+\- \*\*Person 2:\*\* Payment Processing and Fraud Checks.
+
+\- \*\*Person 3:\*\* Biller Integration, Fees and Commissions.
+
+\- \*\*Person 4:\*\* Notifications, Reconciliation and Integration.
+
+
+
+All team members should follow these contracts when implementing their modules.
+
+
+
+\---
+
+
+
+\*\*Note:\*\* This document is a starting draft. The team must review and approve the database details, interfaces, events and API endpoints before implementation.
+
