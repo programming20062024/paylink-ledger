@@ -30,6 +30,11 @@ jobs:
         run: docker compose up -d --build --wait
       - name: Health check
         run: curl --fail http://localhost:8000/health
+      - name: Smoke test accounts API on PostgreSQL
+        run: |
+          curl --fail -X POST http://localhost:8000/api/accounts/register \
+            -H "Content-Type: application/json" \
+            -d '{"name":"CI User","phone_number":"+201000000001"}'
       - name: Stop the stack
         if: always()
         run: docker compose down -v
