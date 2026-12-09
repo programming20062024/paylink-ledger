@@ -866,3 +866,23 @@ AI confirmed coverage of the brief and listed inconsistencies. Examples: the Dec
 **Verdict**
 
 Accepted with qualification: these are review suggestions only. I checked them against the files, and the owners of each artifact decide whether to change them.
+
+## Member 1 · DevOps & Accounts
+
+### 1. Accounts, agents and wallets (Phase 2)
+
+2026-12-09 · Claude (model not recorded)
+
+**Prompt**
+
+> Context: PayLink Phase 2, Person 1 scope (Accounts, Wallet, Ledger, Audit). The repo already has FastAPI, Alembic and an AuditService. Task: implement the Accounts & Wallet stage following docs/contracts.md and the ER diagram.
+> Constraints: Python + FastAPI + PostgreSQL; SQLAlchemy models and an Alembic migration; every admin action audited; no balance column on wallets (balances come from the ledger in the next stage).
+> Output: code, tests, and the steps to run them with Docker.
+
+**AI response**
+
+AI added the tables customers, accounts, agents and wallets, a service layer, the endpoints register, verify, get, block, unblock and create-agent, an Alembic migration, 22 tests, and a Dockerfile change so migrations run at start-up. It tested the migration and the API against a real PostgreSQL before delivering.
+
+**Verdict**
+
+Accepted with qualification. I ran pytest, ruff and docker compose on my machine and registered an account through the API. I checked the audit_logs table myself: the register action was recorded. Three decisions need team approval: (1) accounts.policy_id has no foreign key until Person 3 creates payment_limit_policies; (2) AuditService.log got a commit=False option so the audit record and the business change are saved in one transaction; (3) the phone number format is an assumption (10–15 digits, optional +). Noticed for the next stage: audit_logs uses an integer id and has no link to ledger_entries, which differs from the ER diagram.
