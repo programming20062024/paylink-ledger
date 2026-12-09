@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+DELIVERED = "delivered"
+UNDELIVERED = "undelivered"
+
 
 @dataclass
 class SendResult:
@@ -8,12 +11,11 @@ class SendResult:
 
 
 def send_with_retry(send, message, max_retries=3):
-    attempts = 0
-    while attempts <= max_retries:
-        attempts += 1
+    total_attempts = max_retries + 1  # the first try plus the retries
+    for attempt in range(1, total_attempts + 1):
         try:
             send(message)
         except Exception:
             continue
-        return SendResult(status="delivered", attempts=attempts)
-    return SendResult(status="undelivered", attempts=attempts)
+        return SendResult(DELIVERED, attempt)
+    return SendResult(UNDELIVERED, total_attempts)
