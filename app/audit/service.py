@@ -15,6 +15,7 @@ class AuditService:
         entity_id: str,
         reason: str | None = None,
         metadata: dict | None = None,
+        commit: bool = True,
     ) -> AuditLog:
         record = AuditLog(
             actor_id=actor_id,
@@ -25,6 +26,10 @@ class AuditService:
             extra_data=metadata,
         )
         self.session.add(record)
-        self.session.commit()
-        self.session.refresh(record)
+        if commit:
+            self.session.commit()
+            self.session.refresh(record)
+        else:
+            # join the caller's transaction: audit and business change commit together
+            self.session.flush()
         return record
