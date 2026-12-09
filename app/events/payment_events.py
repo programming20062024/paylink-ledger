@@ -30,35 +30,41 @@ class PaymentUnknown:
     timestamp: datetime
 
 
+EVENT_TYPES = {
+    "PaymentCompleted": PaymentCompleted,
+    "PaymentFailed": PaymentFailed,
+    "PaymentUnknown": PaymentUnknown,
+}
+
+
+def _encode(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return value
+
+
+def _decode(value, field_type):
+    if field_type is Decimal:
+        return Decimal(value)
+    if field_type is datetime:
+        return datetime.fromisoformat(value)
+    return value
+
+
 def event_to_json(event):
     data = {"event_type": type(event).__name__}
     for field in fields(event):
-        value = getattr(event, field.name)
-        if isinstance(value, Decimal):
-            value = str(value)
-        elif isinstance(value, datetime):
-            value = value.isoformat()
-        data[field.name] = value
+        data[field.name] = _encode(getattr(event, field.name))
     return json.dumps(data)
 
 
 def event_from_json(text):
     data = json.loads(text)
     event_type = data.pop("event_type", None)
-    classes = {
-        "PaymentCompleted": PaymentCompleted,
-        "PaymentFailed": PaymentFailed,
-        "PaymentUnknown": PaymentUnknown,
-    }
-    if event_type not in classes:
+    if event_type not in EVENT_TYPES:
         raise ValueError(f"Unknown event type: {event_type}")
-    cls = classes[event_type]
-    values = {}
-    for field in fields(cls):
-        value = data[field.name]
-        if field.type is Decimal:
-            value = Decimal(value)
-        elif field.type is datetime:
-            value = datetime.fromisoformat(value)
-        values[field.name] = value
+    cls = EVENT_TYPES[event_type]
+    values = {f.name: _decode(data[f.name], f.type) for f in fields(cls)}
     return cls(**values)
