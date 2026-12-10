@@ -7,6 +7,22 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:  # real PostgreSQL for the concurrency tests (row locks do not exist in SQLite)
+        image: postgres:16
+        env:
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: paylink_dev
+          POSTGRES_DB: paylink_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylink"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://paylink:paylink_dev@localhost:5432/paylink_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,6 +51,15 @@ jobs:
           curl --fail -X POST http://localhost:8000/api/accounts/register \
             -H "Content-Type: application/json" \
             -d '{"name":"CI User","phone_number":"+201000000001"}'
+      - name: Smoke test top-up and balance on PostgreSQL
+        run: |
+          WALLET=$(curl --fail -s -X POST http://localhost:8000/api/accounts/register \
+            -H "Content-Type: application/json" \
+            -d '{"name":"Ledger CI","phone_number":"+201000000002"}' | jq -r .wallet_id)
+          curl --fail -X POST http://localhost:8000/api/wallets/$WALLET/top-up \
+            -H "Content-Type: application/json" \
+            -d '{"amount":"250.50","method":"CARD","card_token":"tok_visa"}'
+          curl --fail -s http://localhost:8000/api/wallets/$WALLET/balance | jq -e '.available == "250.50"'
       - name: Stop the stack
         if: always()
         run: docker compose down -v

@@ -886,3 +886,23 @@ AI added the tables customers, accounts, agents and wallets, a service layer, th
 **Verdict**
 
 Accepted with qualification. I ran pytest, ruff and docker compose on my machine and registered an account through the API. I checked the audit_logs table myself: the register action was recorded. Three decisions need team approval: (1) accounts.policy_id has no foreign key until Person 3 creates payment_limit_policies; (2) AuditService.log got a commit=False option so the audit record and the business change are saved in one transaction; (3) the phone number format is an assumption (10–15 digits, optional +). Noticed for the next stage: audit_logs uses an integer id and has no link to ledger_entries, which differs from the ER diagram.
+
+### 2. Ledger, top-up and holds (Phase 2)
+
+2026-12-09 · Claude (model not recorded)
+
+**Prompt**
+
+> Context: PayLink Phase 2, Person 1 scope, stage 3 (Ledger and Holds). Accounts, wallets and AuditService already exist; wallets have no balance column.
+> Task: implement top-up (card simulated, cash via agent), balance, history, hold, release, charge and refund following docs/contracts.md and the ER diagram.
+> Constraints: Python + FastAPI + PostgreSQL; balances are SUM of append-only ledger entries; two simultaneous holds must never overspend (hard case #4); every ledger entry audited in the same transaction; no real card data.
+> Output: code, Alembic migration, tests including a concurrency test on a real PostgreSQL.
+
+**AI response**
+
+AI added the tables top_ups, ledger_entries and holds, a LedgerService, three endpoints (top-up, balance, history), a migration with a database trigger that blocks UPDATE and DELETE on ledger entries, and tests. Holds lock the wallet row with SELECT ... FOR UPDATE. It ran the concurrency tests with 10 parallel threads on a real PostgreSQL and added a PostgreSQL service to the CI job.
+
+**Verdict**
+
+TODO: fill in after running pytest, ruff and docker compose, and checking the audit_logs table. Decisions to approve with the team: (1) holds.wallet_id is an extra column not in the ER diagram; (2) holds.payment_id and ledger_entries.payment_id have no foreign key until Person 2 creates payments; (3) the audit record is one row per ledger entry (entity = ledger_entry); (4) repeating release or charge on a hold already in that state is a no-op, not an error.
+
