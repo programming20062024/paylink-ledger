@@ -46,3 +46,34 @@ class LedgerEntryResponse(BaseModel):
     payment_id: uuid.UUID | None
     top_up_id: uuid.UUID | None
     created_at: datetime
+
+
+class RefundRequestCreate(BaseModel):
+    amount: Amount
+    reason: str = Field(min_length=1, max_length=255)
+    requested_by: str = Field(min_length=1, max_length=100)
+
+
+class RefundApprove(BaseModel):
+    decided_by: str = Field(min_length=1, max_length=100)
+
+
+class RefundReject(BaseModel):
+    decided_by: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=255)
+
+
+class RefundRequestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    refund_id: uuid.UUID
+    payment_id: uuid.UUID
+    wallet_id: uuid.UUID
+    amount: Decimal
+    reason: str
+    status: str
+    requested_by: str
+    decided_by: str | None
+    decision_reason: str | None
+    created_at: datetime
+    decided_at: datetime | None

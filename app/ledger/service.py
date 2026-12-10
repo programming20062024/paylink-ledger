@@ -271,30 +271,48 @@ class LedgerService:
     # ----------------------------------------------------------------- refund
     def refund(self, payment_id: uuid.UUID, amount, actor_id: str, reason: str) -> LedgerEntry:
         """Return money of a CHARGED payment to AVAILABLE (US-23). Total refunds <= charged."""
-        amount = to_money(amount)
         try:
-            hold = self._lock_hold(Hold.payment_id == payment_id, str(payment_id))
-            if hold.status != HOLD_CHARGED:
-                raise RefundError("Only a charged payment can be refunded")
-            refunded = self.session.scalar(
-                select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(
-                    LedgerEntry.payment_id == payment_id, LedgerEntry.entry_type == REFUND
-                )
-            )
-            refunded = Decimal(str(refunded)).quantize(ZERO)
-            if refunded + amount > hold.amount:
-                raise RefundError(
-                    f"Refund exceeds the charge: charged {hold.amount}, already refunded {refunded}"
-                )
-            entry = self._post(
-                hold.wallet_id, AVAILABLE, REFUND, amount,
-                f"Refund for payment {payment_id}: {reason}", actor_id, payment_id=payment_id,
-            )
+            entry = self.refund_in_transaction(payment_id, amount, actor_id, reason)
             self.session.commit()
             return entry
         except Exception:
             self.session.rollback()
             raise
+
+    def refund_in_transaction(
+        self, payment_id: uuid.UUID, amount, actor_id: str, reason: str
+    ) -> LedgerEntry:
+        """Same as refund() but never commits, so the caller can save it together with its own change."""
+        amount = to_money(amount)
+        hold = self._lock_hold(Hold.payment_id == payment_id, str(payment_id))
+        if hold.status != HOLD_CHARGED:
+            raise RefundError("Only a charged payment can be refunded")
+        refunded = self.refunded_total(payment_id)
+        if refunded + amount > hold.amount:
+            raise RefundError(
+                f"Refund exceeds the charge: charged {hold.amount}, already refunded {refunded}"
+            )
+        return self._post(
+            hold.wallet_id, AVAILABLE, REFUND, amount,
+            f"Refund for payment {payment_id}: {reason}", actor_id, payment_id=payment_id,
+        )
+
+    def charged_hold(self, payment_id: uuid.UUID) -> Hold:
+        """The CHARGED hold of a payment (read-only check used when a refund is requested)."""
+        hold = self.session.scalar(select(Hold).where(Hold.payment_id == payment_id))
+        if hold is None:
+            raise HoldNotFoundError(str(payment_id))
+        if hold.status != HOLD_CHARGED:
+            raise RefundError("Only a charged payment can be refunded")
+        return hold
+
+    def refunded_total(self, payment_id: uuid.UUID) -> Decimal:
+        total = self.session.scalar(
+            select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(
+                LedgerEntry.payment_id == payment_id, LedgerEntry.entry_type == REFUND
+            )
+        )
+        return Decimal(str(total)).quantize(ZERO)
 
     # --------------------------------------------------------------- internals
     def _wallet(self, wallet_id: uuid.UUID, lock: bool = False) -> Wallet:
