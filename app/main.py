@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 
 from app.accounts.router import router as accounts_router
+from app.ledger.router import router as ledger_router
 
 app = FastAPI(title="PayLink")
 app.include_router(accounts_router)
+app.include_router(ledger_router)
 
 
 @app.get("/health")
