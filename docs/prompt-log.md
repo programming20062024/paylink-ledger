@@ -905,3 +905,22 @@ AI added the tables top_ups, ledger_entries and holds, a LedgerService, three en
 **Verdict**
 
 Verified locally: pytest and ruff pass, and docker compose runs the migration. In Swagger, three card top-ups (250.50, 255.50, 350.50) gave a balance of 856.50, which matches the sum of the ledger entries. A declined card (tok_declined) returns 402 and leaves the balance unchanged. The concurrency tests pass on a real PostgreSQL. Reviewed and merged. Design decisions approved: (1) holds.wallet_id is an extra column not in the ER diagram; (2) payment_id has no foreign key until the payments table exists; (3) one audit record per ledger entry; (4) repeating release or charge on a hold already in that state is a no-op; (5) commission entries are not part of this stage.
+
+### 3. Refund requests: customer asks, support approves (Phase 2)
+
+2026-12-10 · Claude (model not recorded)
+
+**Prompt**
+
+> Context: PayLink Phase 2, Person 1 scope, stage 4. LedgerService already has top-up, hold, release, charge and a service-level refund(). FR-27: a customer can request a refund of a completed payment and support approves it.
+> Task: add a refund request workflow (request, approve, reject, list) on top of the existing ledger.
+> Constraints: TDD (failing tests first); money moves only on approval; approving twice must not refund twice; total of refunds plus pending requests must never exceed the charged amount; the ledger entry and the status change are saved in one transaction; every step audited; Decimal only.
+> Output: tests, service, endpoints, Alembic migration.
+
+**AI response**
+
+AI added a refund_requests table and migration, a RefundRequestService (request, approve, reject, list), four endpoints under /api, and 14 tests. It split LedgerService.refund into a no-commit core (refund_in_transaction) so approval can write the REFUND entry and flip the request status in one transaction.
+
+**Verdict**
+
+(fill in after running pytest, ruff and docker compose on your machine, and trying the four endpoints in Swagger)
