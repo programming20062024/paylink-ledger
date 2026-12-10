@@ -32,6 +32,11 @@ CASH = "CASH"
 TOP_UP_SUCCESS = "SUCCESS"
 TOP_UP_FAILED = "FAILED"
 
+# --- refund request vocabulary ------------------------------------------------
+REFUND_PENDING = "PENDING"
+REFUND_APPROVED = "APPROVED"
+REFUND_REJECTED = "REJECTED"
+
 # --- hold vocabulary ---------------------------------------------------------
 HOLD_ACTIVE = "ACTIVE"
 HOLD_RELEASED = "RELEASED"
@@ -121,6 +126,35 @@ class Hold(Base):
         DateTime(timezone=True), nullable=False, default=_now
     )
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RefundRequest(Base):
+    """A customer asks to get money back for a CHARGED payment; support approves or rejects (FR-27)."""
+
+    __tablename__ = "refund_requests"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_refund_requests_amount_positive"),
+        CheckConstraint(
+            "status IN ('PENDING', 'APPROVED', 'REJECTED')", name="ck_refund_requests_status"
+        ),
+    )
+
+    refund_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # No FK until Person 2 creates the payments table (same as holds.payment_id).
+    payment_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
+    wallet_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("wallets.wallet_id"), nullable=False
+    )
+    amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=REFUND_PENDING)
+    requested_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    decided_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ImmutableLedgerError(Exception):
