@@ -907,6 +907,7 @@ AI added the tables top_ups, ledger_entries and holds, a LedgerService, three en
 Verified locally: pytest and ruff pass, and docker compose runs the migration. In Swagger, three card top-ups (250.50, 255.50, 350.50) gave a balance of 856.50, which matches the sum of the ledger entries. A declined card (tok_declined) returns 402 and leaves the balance unchanged. The concurrency tests pass on a real PostgreSQL. Reviewed and merged. Design decisions approved: (1) holds.wallet_id is an extra column not in the ER diagram; (2) payment_id has no foreign key until the payments table exists; (3) one audit record per ledger entry; (4) repeating release or charge on a hold already in that state is a no-op; (5) commission entries are not part of this stage.
 
 ### 3. Refund requests: customer asks, support approves (Phase 2)
+Accepted with review. I ran pytest, ruff and docker compose, and tried the four endpoints in Swagger: approve twice did not refund twice, reject did not move money. The AI changed LedgerService.refund, so I re-ran the old ledger tests to check nothing broke. Known limit: requested_by and decided_by are free text because there is no authentication yet.
 
 2026-12-10 · Claude (model not recorded)
 

@@ -432,3 +432,21 @@ All team members should follow these contracts when implementing their modules.
 
 \*\*Note:\*\* This document is a starting draft. The team must review and approve the database details, interfaces, events and API endpoints before implementation.
 
+
+## Refund requests (Person 1, FR-27)
+
+A customer asks for a refund of a CHARGED payment; support approves or rejects it. Money moves only on approval.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | /api/payments/{payment_id}/refund-requests | amount, reason, requested_by | 201, status PENDING |
+| GET | /api/refund-requests?status=PENDING | none | list of requests |
+| POST | /api/refund-requests/{refund_id}/approve | decided_by | 200, status APPROVED, REFUND ledger entry written |
+| POST | /api/refund-requests/{refund_id}/reject | decided_by, reason | 200, status REJECTED, no money moved |
+
+Rules:
+- Only payments whose hold is CHARGED can be refunded.
+- Refunded amount plus pending requests must not exceed the charged amount.
+- Approving twice does not refund twice.
+- Errors: 404 unknown payment or request, 409 rule broken or request already decided, 422 invalid amount.
+- refund_requests.payment_id has no foreign key until the payments table exists.
