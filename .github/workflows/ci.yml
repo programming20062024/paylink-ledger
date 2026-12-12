@@ -65,6 +65,11 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"amount":"250.50","method":"CARD","card_token":"tok_visa"}'
           curl --fail -s http://localhost:8000/api/wallets/$WALLET/balance | jq -e '.available == "250.50"'
+      - name: Smoke test biller catalog on PostgreSQL
+        run: |
+          curl --fail -s http://localhost:8000/api/billers | jq -e 'map(.name) | contains(["ElectroCo","AquaCo","TopUpNet"])'
+          BILLER=$(curl --fail -s http://localhost:8000/api/billers | jq -r '.[] | select(.name=="ElectroCo") | .biller_id')
+          curl --fail -s http://localhost:8000/api/billers/$BILLER/services | jq -e '.[0].fields[0].field_name == "meter_number"'
       - name: Stop the stack
         if: always()
         run: docker compose down -v

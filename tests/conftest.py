@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.accounts import models  # noqa: F401  (registers the tables)
 from app.audit import models as audit_models  # noqa: F401
+from app.catalog import models as catalog_models  # noqa: F401
 from app.ledger import models as ledger_models  # noqa: F401
 from app.database import Base
 from app.deps import get_db
