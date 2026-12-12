@@ -925,3 +925,23 @@ AI added a refund_requests table and migration, a RefundRequestService (request,
 **Verdict**
 
 (fill in after running pytest, ruff and docker compose on your machine, and trying the four endpoints in Swagger)
+
+### 4. Biller Catalog (Phase 2)
+
+2026-12-12 · Claude (model not recorded)
+
+**Prompt**
+
+> Context: PayLink Phase 2, Person 1 scope, stage 5. Accounts, ledger, refunds and AuditService exist. docs/contracts.md and the ER diagram already define billers, biller_services, service_input_fields and the endpoints.
+> Task: build the Biller Catalog: admin add/edit/disable billers and services (FR-6), customers list billers, services and input fields (FR-7).
+> Constraints: TDD (failing tests first); follow the contract paths and ER columns; Decimal limits inside the 5 - 10,000 EGP system range read from configuration; disable instead of delete; every admin action audited in the same transaction; no changes to other modules.
+> Output: tests, models, service, router, Alembic migration, seed for ElectroCo/AquaCo/TopUpNet.
+
+**AI response**
+
+AI added the app/catalog package (3 models, CatalogService, 9 endpoints), 25 tests written first, a schema migration and a separate seed migration. It also added get_active_service and validate_amount for Payment Processing.
+
+**Verdict**
+
+(fill in after running pytest, ruff and docker compose on your machine, and trying the endpoints in Swagger)
+

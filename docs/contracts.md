@@ -450,3 +450,32 @@ Rules:
 - Approving twice does not refund twice.
 - Errors: 404 unknown payment or request, 409 rule broken or request already decided, 422 invalid amount.
 - refund_requests.payment_id has no foreign key until the payments table exists.
+
+## Biller Catalog (Person 1, FR-6 and FR-7)
+
+Billers and their services are disabled, never deleted, so old payments can still point at them. Admin calls need `actor_id` (written to the audit log); there is no authentication yet.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | /api/billers | none | ACTIVE billers |
+| GET | /api/billers/{biller_id}/services | none | ACTIVE services with their input fields; 404 if the biller is disabled |
+| GET | /api/services/{service_id}/fields | none | input fields; 404 if the service or its biller is disabled |
+| POST | /api/admin/billers | name, actor_id | 201 |
+| PUT | /api/admin/billers/{biller_id} | name, status (optional, ACTIVE re-enables), actor_id | 200 |
+| PATCH | /api/admin/billers/{biller_id}/disable | actor_id, reason | 200, status DISABLED |
+| POST | /api/admin/services | biller_id, name, min_amount, max_amount, fields[], actor_id | 201 |
+| PUT | /api/admin/services/{service_id} | name, min_amount, max_amount (any of them), actor_id | 200 |
+| PATCH | /api/admin/services/{service_id}/disable | actor_id, reason | 200, status DISABLED |
+
+Rules:
+- `min_amount <= max_amount`, both inside the system range 5 - 10,000 EGP (env `PAYLINK_MIN_PAYMENT` / `PAYLINK_MAX_PAYMENT`).
+- `field_type` is TEXT, NUMBER or PHONE. A service name is unique inside its biller; a biller name is unique.
+- Errors: 404 unknown or hidden biller/service, 409 duplicate name or already disabled, 422 invalid range or body.
+- Audit actions: `biller.create`, `biller.update`, `biller.disable`, `service.create`, `service.update`, `service.disable`.
+- Seeded by migration: ElectroCo (meter_number), AquaCo (account_number), TopUpNet (phone_number).
+
+For Person 2 (Payment Processing), in `app.catalog.service.CatalogService`:
+- `get_active_service(service_id)` returns the service only if it and its biller are ACTIVE (else `ServiceNotFoundError`).
+- `validate_amount(service_id, amount)` raises `AmountOutOfRangeError` when the amount is outside the service min/max.
+- `payments.service_id` should be a foreign key to `biller_services.service_id` (the table now exists).
+
