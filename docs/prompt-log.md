@@ -924,8 +924,7 @@ AI added a refund_requests table and migration, a RefundRequestService (request,
 
 **Verdict**
 
-(fill in after running pytest, ruff and docker compose on your machine, and trying the four endpoints in Swagger)
-
+Accepted with review. I ran pytest (119 passed), ruff and docker compose, and tried the catalog endpoints in Swagger: the three seeded billers are listed, a disabled biller disappears from the customer list, and admin actions appear in audit_logs. Decisions needing team approval: (1) PUT on a biller can re-enable it through the optional status field; (2) field types are TEXT, NUMBER, PHONE; (3) service limits must stay inside 5 - 10,000 EGP, read from configuration; (4) the TopUpNet seed limit of 1,000 EGP is an assumption; (5) no endpoint adds a field to an existing service; (6) admin endpoints have no authentication, actor_id is free text.
 ### 4. Biller Catalog (Phase 2)
 
 2026-12-12 · Claude (model not recorded)
